@@ -270,12 +270,14 @@ in {
         ReadOnlyPaths = ["/etc/snapraid.conf" "/etc/snapper"];
         ReadWritePaths =
           # sync requires access to directories containing content files
-          # to remove them if they are stale
+          # to remove them if they are stale, and to parity directories for
+          # parity file creation/updates.
           let
             contentDirs = builtins.map builtins.dirOf cfg.contentFiles;
+            parityDirs = builtins.map builtins.dirOf cfg.parityFiles;
           in
-            pkgs.lib.unique (
-              builtins.attrValues cfg.dataDisks ++ cfg.parityFiles ++ contentDirs
+            lib.unique (
+              builtins.attrValues cfg.dataDisks ++ parityDirs ++ contentDirs
             );
       };
     };
