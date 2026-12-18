@@ -100,7 +100,19 @@ with lib; let
     done
   '';
 
-  parityDir = lib.optionalString (cfg.parityFiles != []) (dirOf (head cfg.parityFiles));
+  parityDirs = lib.unique (builtins.map builtins.dirOf cfg.parityFiles);
+
+  parityNocowScript = pkgs.writeScript "snapraid-btrfs-parity-nocow" ''
+    #!${pkgs.runtimeShell}
+    set -e
+    for dir in ${lib.escapeShellArgs parityDirs}; do
+      if [ ! -d "$dir" ]; then
+        echo "snapraid parity directory does not exist: $dir" >&2
+        exit 1
+      fi
+      ${pkgs.e2fsprogs}/bin/chattr +C "$dir"
+    done
+  '';
 in {
   options.services.snapraid-btrfs = {
     dataDisks = mkOption {
@@ -201,18 +213,19 @@ in {
 
     services.snapper.configs = cfg.snapperConfigs;
 
-    systemd.tmpfiles.rules = mkIf (cfg.parityFiles != []) [
-      "d ${parityDir} 0755 root root -"
-    ];
+    systemd.tmpfiles.rules = mkIf (cfg.parityFiles != []) (
+      map (dir: "d ${dir} 0755 root root -") parityDirs
+    );
 
     systemd.services.snapraid-parity-nocow = mkIf (cfg.parityFiles != []) {
-      description = "Set SnapRAID parity directory to NOCOW";
+      description = "Set SnapRAID parity directories to NOCOW";
       wantedBy = ["local-fs.target"];
       after = ["local-fs.target"];
+      unitConfig.RequiresMountsFor = parityDirs;
 
       serviceConfig = {
         Type = "oneshot";
-        ExecStart = "${pkgs.e2fsprogs}/bin/chattr +C ${parityDir}";
+        ExecStart = "${parityNocowScript}";
         RemainAfterExit = true;
       };
     };
