@@ -235,8 +235,8 @@ in {
     systemd.services.snapraid-btrfs-sync = {
       description = "Run the snapraid-btrfs sync with the runner";
       startAt = [cfg.syncAt];
-      requires = ["snapraid-btrfs-mksnapshots.service"];
-      after = ["snapraid-btrfs-mksnapshots.service"];
+      requires = lib.optionals (cfg.snapperConfigs != {}) ["snapraid-btrfs-mksnapshots.service"];
+      after = lib.optionals (cfg.snapperConfigs != {}) ["snapraid-btrfs-mksnapshots.service"];
       serviceConfig = {
         Type = "oneshot";
         User = "root";
