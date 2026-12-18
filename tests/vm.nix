@@ -95,15 +95,14 @@ nixpkgs.lib.nixos.runTest {
       machine.succeed("snapper -c data2 create -d test")
       machine.succeed("snapper -c data2 list | grep -q test")
 
-    with subtest("functional: snapraid sync on btrfs disks"):
+    with subtest("functional: sandboxed sync service creates parity on btrfs disks"):
       machine.succeed("echo hello > /mnt/data1/test.txt")
       machine.succeed("echo world > /mnt/data2/test.txt")
-      machine.succeed("snapraid sync -c /etc/snapraid.conf")
+      # Runs snapraid-btrfs (snapper snapshots) + snapraid sync via the
+      # sandboxed systemd unit (exercises hardening/ReadWritePaths/ExecStart).
+      machine.succeed("systemctl start snapraid-btrfs-sync.service")
+      machine.succeed("systemctl show -p Result --value snapraid-btrfs-sync.service | grep -qx success")
       machine.succeed("test -s /mnt/parity/snapraid.parity")
-
-    with subtest("full runner executes end-to-end"):
-      # Runs snapraid-btrfs (snapper snapshots) + snapraid sync.
-      machine.succeed("snapraid-btrfs-runner")
 
     with subtest("recover a failed data disk from parity"):
       # Make sure parity reflects the current state before the "failure".
