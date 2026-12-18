@@ -265,7 +265,6 @@ in {
         SystemCallArchitectures = "native";
         SystemCallFilter = "@system-service";
         SystemCallErrorNumber = "EPERM";
-        CapabilityBoundingSet = "";
         ProtectSystem = "strict";
         ProtectHome = "read-only";
         ReadOnlyPaths = ["/etc/snapraid.conf" "/etc/snapper"];
