@@ -85,6 +85,19 @@ with lib; let
 
   runnerPkg = pkgs.make-snapraid-btrfs-runner runnerConfigFile;
 
+  runnerPkgNoConfig = pkgs.make-snapraid-btrfs-runner null;
+
+  syncScript = pkgs.writeShellScript "snapraid-btrfs-sync" ''
+    set -euo pipefail
+    config=${lib.escapeShellArg (toString runnerConfigFile)}
+    ${lib.optionalString (cfg.runner.extraConfigFile != null) ''
+      config="$(mktemp /tmp/snapraid-btrfs-runner.XXXXXX.conf)"
+      chmod 0600 "$config"
+      cat ${lib.escapeShellArg (toString runnerConfigFile)} ${lib.escapeShellArg cfg.runner.extraConfigFile} > "$config"
+    ''}
+    exec ${runnerPkgNoConfig}/bin/snapraid-btrfs-runner -c "$config"
+  '';
+
   snapperSubvolumes =
     lib.mapAttrsToList (_: c: c.SUBVOLUME)
     (lib.filterAttrs (_: c: c ? SUBVOLUME) cfg.snapperConfigs);
@@ -175,6 +188,25 @@ in {
           Partial overrides merged on top of the generated defaults for the
           snapraid-btrfs-runner INI configuration (see upstream for all keys).
           The defaults already point the executables at the packaged binaries.
+
+          Note: the generated config is stored in the Nix store (world-readable).
+          Do not put secrets here; use `services.snapraid-btrfs.runner.extraConfigFile`
+          for secret config fragments (e.g. SMTP password).
+        '';
+      };
+
+      extraConfigFile = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        example = "/run/secrets/snapraid-btrfs-runner-extra.conf";
+        description = ''
+          Path to an extra INI file appended to the generated runner config at
+          service start (in a private temporary file). Use this for secrets such as:
+
+            [smtp]
+            password = ...
+
+          Values in this file override earlier values from the generated config.
         '';
       };
     };
@@ -254,7 +286,7 @@ in {
         Type = "oneshot";
         User = "root";
         Group = "root";
-        ExecStart = "${runnerPkg}/bin/snapraid-btrfs-runner";
+        ExecStart = "${syncScript}";
         Nice = 19;
         IOSchedulingPriority = 7;
         IOSchedulingClass = "idle";
@@ -280,7 +312,9 @@ in {
         SystemCallErrorNumber = "EPERM";
         ProtectSystem = "strict";
         ProtectHome = "read-only";
-        ReadOnlyPaths = ["/etc/snapraid.conf" "/etc/snapper"];
+        ReadOnlyPaths =
+          ["/etc/snapraid.conf" "/etc/snapper"]
+          ++ lib.optional (cfg.runner.extraConfigFile != null) cfg.runner.extraConfigFile;
         ReadWritePaths =
           # sync requires access to directories containing content files
           # to remove them if they are stale, and to parity directories for

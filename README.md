@@ -86,6 +86,15 @@ Add this flake as an input and import the module:
 default: upstream defaults)
   `snapraid-btrfs-runner` INI configuration; merged on top of the generated
   defaults.
+
+- **`services.snapraid-btrfs.runner.extraConfigFile`** (`nullOr str`, default `null`)
+  Path to an extra INI file appended to the generated runner config at service
+  start (in a private temporary file). Use this for secrets, e.g.:
+
+  ```ini
+  [smtp]
+  password = ...
+  ```
   
 
 The module relies on the `snapraid-btrfs` and `snapraid-btrfs-runner`
